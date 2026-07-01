@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Braille → Text</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { font-family: system-ui, Arial, sans-serif; }
+    body { display: grid; place-items: center; min-height: 100vh; background:#f6f7fb; margin:0; }
+    .card { width: min(720px, 92vw); background:#fff; padding:24px; border-radius:16px; box-shadow: 0 8px 30px rgba(0,0,0,.07); }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p.sub { margin: 0 0 18px; color:#666; }
+    .row { display:flex; gap:12px; align-items:center; margin: 12px 0; }
+    input[type=file] { flex:1; }
+    button { padding:10px 16px; border:0; border-radius:10px; background:#1a73e8; color:#fff; cursor:pointer; font-weight:600; }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .out { margin-top:18px; padding:12px; background:#f3f6ff; border-radius:12px; min-height:48px; white-space: pre-wrap; }
+    .meta { color:#777; font-size:13px; margin-top:8px; }
+    .err { color:#c62828; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Braille to Text Converter</h1>
+    <p class="sub">Upload a single-line or multi-line Braille image. The app segments into cells and predicts one character per cell.</p>
+
+    <form id="form" autocomplete="off">
+      <div class="row">
+        <input id="file" type="file" name="file" accept="image/*" required />
+        <button id="btn" type="submit">Predict</button>
+      </div>
+    </form>
+
+    <div id="output" class="out">Result will appear here…</div>
+    <div id="meta" class="meta"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const fileInput = document.getElementById("file");
+    const btn = document.getElementById("btn");
+    const out = document.getElementById("output");
+    const meta = document.getElementById("meta");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const f = fileInput.files[0];
+      if (!f) return;
+
+      out.textContent = "Processing…";
+      meta.textContent = "";
+      btn.disabled = true;
+
+      const fd = new FormData();
+      fd.append("file", f);
+
+      try {
+        const res = await fetch("/", { method: "POST", body: fd });
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          out.textContent = (data && data.error) ? data.error : "Something went wrong.";
+          out.classList.add("err");
+        } else {
+          out.classList.remove("err");
+          out.textContent = data.prediction || "(empty)";
+          meta.textContent = `Cells detected: ${data.cells ?? 0}`;
+        }
+      } catch (err) {
+        out.textContent = "Network error.";
+        out.classList.add("err");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
